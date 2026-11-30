@@ -11,11 +11,21 @@
 
 ---
 
-## 2. Step-by-Step Deployment Procedure (PRD §19.3)
+## 2. Automated Single-Command Deployment (`scripts/deploy/deploy_aws.sh`)
+
+Once your local terminal is authenticated to AWS (`aws configure`), you can execute the complete 7-step deployment pipeline (identity check → SHA-256 contract & model verification → lean Lambda staging → `sam validate --lint` → `sam build` → `sam deploy` to `ap-south-1` → S3 model bundle sync → CloudFront S3 frontend sync) with a single command:
+
+```bash
+./scripts/deploy/deploy_aws.sh
+```
+
+---
+
+## 3. Manual Step-by-Step Deployment Procedure (PRD §19.3)
 
 ### Step 1: Verify AWS Account, Region & Cost Guardrails
 ```bash
-aws sts get-caller-identity --region ap-south-1
+.venv/bin/aws sts get-caller-identity --region ap-south-1
 ```
 Ensure the deploying principal has permissions for CloudFormation, IoT Core, SQS, Lambda, DynamoDB, S3, CloudFront, Cognito, API Gateway, CloudWatch, IAM, and Budgets.
 
@@ -25,23 +35,13 @@ Ensure the deploying principal has permissions for CloudFormation, IoT Core, SQS
 cd ml/artifacts/v1.0.0 && shasum -a 256 -c manifest.sha256 && cd ../../..
 ```
 
-### Step 3: Build & Deploy the AWS SAM / CloudFormation Stack
+### Step 3: Stage Lean Lambda Source, Validate & Build with AWS SAM
 ```bash
+./infrastructure/scripts/stage_lambda_src.sh
 cd infrastructure
-sam validate --template-file template.yaml --region ap-south-1
-sam build --template-file template.yaml
-sam deploy \
-  --stack-name sonicflow-demo \
-  --region ap-south-1 \
-  --capabilities CAPABILITY_IAM \
-  --resolve-s3 \
-  --parameter-overrides \
-    EnvironmentName=demo \
-    StationId=demo-station-01 \
-    ZoneId=platform-east \
-    DeviceId=edge-01 \
-    ModelBundleVersion=1.0.0 \
-    MonthlyBudgetLimitUsd=15
+SAM_CLI_TELEMETRY=0 ../.venv/bin/sam validate --lint --region ap-south-1
+SAM_CLI_TELEMETRY=0 ../.venv/bin/sam build --template-file template.yaml
+SAM_CLI_TELEMETRY=0 ../.venv/bin/sam deploy --config-file samconfig.toml --region ap-south-1
 ```
 
 ### Step 4: Upload Versioned Model Bundle to Private S3 Model Registry
