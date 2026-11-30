@@ -45,12 +45,14 @@ Parameters:
     Description: CloudWatch log retention in days for cost & privacy hygiene (PRD §19.4, FR-025).
   MonthlyBudgetLimitUsd:
     Type: Number
-    Default: 15
+    Default: 1
+    MinValue: 1
     Description: Monthly AWS Budget threshold in USD for cost guardrail notifications (PRD §19.4).
   BudgetAlertEmail:
     Type: String
-    Default: "team-sonicflow@example.com"
-    Description: Notification email for AWS Budgets 50%, 80%, and 100% alerts.
+    AllowedPattern: "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+    ConstraintDescription: Must be a valid email address for AWS Budgets notifications (never commit personal emails to Git).
+    Description: Required notification email for AWS Budgets 50%, 80%, and 100% alerts (supplied at deploy time).
 
 Conditions:
   HasIoTCertificateArn: !Not [!Equals [!Ref IoTCertificateArn, ""]]

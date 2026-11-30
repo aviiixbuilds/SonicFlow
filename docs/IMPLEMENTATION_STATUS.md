@@ -6,8 +6,9 @@
 - **Overall Build Status**: **ALL 7 LOCAL MILESTONES + AWS SAM PRE-DEPLOYMENT VALIDATION & BUILD COMPLETED**.
 - **Execution Environment**:
   - Local end-to-end runtime (`LOCAL_EMULATED_PIPELINE`) is live on `http://127.0.0.1:8000` (API Lambda Adapter) and `http://127.0.0.1:5173` (Operator Dashboard).
-  - AWS SAM / CloudFormation stack (`infrastructure/template.yaml`) passed `sam validate --lint` (`cfn-lint 1.58.0` exit code `0`) and `sam build` (`SAM CLI 1.174.1` build succeeded for `SonicFlowInferenceFunction` and `SonicFlowApiFunction`).
-  - **Live Cloud Deployment Status**: Not yet deployed to AWS (`aws sts get-caller-identity` reports `Unable to locate credentials`). Ready for single-command deployment via `scripts/deploy/deploy_aws.sh` as soon as local AWS credentials are configured.
+  - AWS SAM / CloudFormation stack (`infrastructure/template.yaml`) passed `sam validate --lint` (`cfn-lint 1.58.0` exit code `0`) and `sam build` (`SAM CLI 1.174.1` build succeeded for `SonicFlowInferenceFunction` and `SonicFlowApiFunction`), with `MonthlyBudgetLimitUsd` defaulted to `$1 USD`, placeholder emails removed, and interactive `--confirm-changeset` enforced in `scripts/deploy/deploy_aws.sh`.
+  - **AWS CLI v2 Verified**: `/opt/homebrew/bin/aws --version` → `aws-cli/2.42.7` (`>= 2.32.0`, supporting modern browser-based `aws login`).
+  - **Live Cloud Deployment Status**: Not yet deployed to AWS (`aws sts get-caller-identity` reports `Unable to locate credentials`). Ready for interactive deployment via `scripts/deploy/deploy_aws.sh` after `aws login` and `export SONICFLOW_BUDGET_ALERT_EMAIL=...`.
 
 ## Milestone Tracker
 
