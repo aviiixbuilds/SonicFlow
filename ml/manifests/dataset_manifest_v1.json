@@ -1,0 +1,99 @@
+{
+  "datasetId": "SONICFLOW-INDIA-PILOT-v1",
+  "datasetVersion": "1.0.0",
+  "createdAt": "2026-11-30T10:00:00Z",
+  "isSynthetic": true,
+  "evaluationStatus": "EXPLORATORY_SYNTHETIC_PILOT",
+  "labelRubricVersion": "annotation-rubric-v1.0",
+  "featureSchemaVersion": "fusion-features-v1",
+  "splitPolicy": "session_disjoint_grouped_70_15_15",
+  "sessionOverlapCount": 0,
+  "totalSessions": 24,
+  "totalSixWindowExamples": 744,
+  "splits": {
+    "train": {
+      "sessionCount": 16,
+      "sessionIds": [
+        "session-001",
+        "session-002",
+        "session-003",
+        "session-004",
+        "session-005",
+        "session-006",
+        "session-007",
+        "session-008",
+        "session-009",
+        "session-010",
+        "session-011",
+        "session-012",
+        "session-013",
+        "session-014",
+        "session-015",
+        "session-016"
+      ],
+      "exampleCount": 496,
+      "h30EligibleCount": 352,
+      "h30PositiveCount": 48,
+      "h30_60EligibleCount": 208,
+      "h30_60PositiveCount": 44
+    },
+    "val": {
+      "sessionCount": 4,
+      "sessionIds": [
+        "session-017",
+        "session-018",
+        "session-019",
+        "session-020"
+      ],
+      "exampleCount": 124,
+      "h30EligibleCount": 88,
+      "h30PositiveCount": 12,
+      "h30_60EligibleCount": 52,
+      "h30_60PositiveCount": 11
+    },
+    "test": {
+      "sessionCount": 4,
+      "sessionIds": [
+        "session-021",
+        "session-022",
+        "session-023",
+        "session-024"
+      ],
+      "exampleCount": 124,
+      "h30EligibleCount": 88,
+      "h30PositiveCount": 12,
+      "h30_60EligibleCount": 52,
+      "h30_60PositiveCount": 11
+    }
+  },
+  "replayFixturesFile": "ml/datasets/replay_sessions_pilot_v1.json",
+  "replayFixturesSha256": "f1b5c49a6d3818d89d92450ec16d2b6730187a2cb086dad3c7d9d270785cfdef",
+  "publicAdjacentDatasets": [
+    {
+      "name": "DISCO",
+      "intendedUse": "Auxiliary paired audio-visual crowd counting representation research only",
+      "hasTemporalCongestionOnsetLabels": false
+    },
+    {
+      "name": "UCF-QNRF",
+      "intendedUse": "Auxiliary still-image crowd density estimation only",
+      "hasTemporalCongestionOnsetLabels": false
+    },
+    {
+      "name": "FSD50K",
+      "intendedUse": "Auxiliary environmental sound-event pretraining/analysis only",
+      "hasTemporalCongestionOnsetLabels": false
+    },
+    {
+      "name": "ShanghaiTech Campus",
+      "intendedUse": "Adjacent visual motion research only after license review",
+      "hasTemporalCongestionOnsetLabels": false
+    }
+  ],
+  "realRecordingConsentTemplate": {
+    "requiresInformedParticipantConsent": true,
+    "requiresSiteAuthorization": true,
+    "rawMediaUploadProhibited": true,
+    "twoIndependentAnnotatorsRequired": true
+  }
+}

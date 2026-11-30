@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicflow.local/schemas/feature-observation.schema.json",
+  "title": "SONICFLOW FEATURE_OBSERVATION event",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "eventType": {
+      "type": "string",
+      "const": "FEATURE_OBSERVATION"
+    },
+    "featureSchemaVersion": {
+      "type": "string",
+      "const": "fusion-features-v1"
+    },
+    "modelFeatureVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "zoneId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deviceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequenceNo": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "windowStart": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "windowEnd": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "syncErrorMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modeCandidate": {
+      "type": "string",
+      "enum": [
+        "MULTIMODAL",
+        "VISION_ONLY",
+        "AUDIO_STATUS_ONLY",
+        "NO_PREDICTION"
+      ]
+    },
+    "windowFeatures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "windowStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "windowEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "syncErrorMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "windowQuality": {
+            "type": "string",
+            "enum": [
+              "GOOD",
+              "DEGRADED",
+              "INVALID"
+            ]
+          },
+          "audio": {
+            "type": "object",
+            "properties": {
+              "embeddingPca": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 32,
+                "maxItems": 32
+              },
+              "embeddingVariation": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 8,
+                "maxItems": 8
+              },
+              "eventScores": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "minItems": 8,
+                "maxItems": 8
+              },
+              "mfccMeanStd": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 26,
+                "maxItems": 26
+              },
+              "spectralAndEnergy": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 6,
+                "maxItems": 6
+              },
+              "acousticNoveltyIndex": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "quality": {
+                "type": "object",
+                "properties": {
+                  "clippingRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "silenceRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "signalQualityProxy": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "microphonePresent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "clippingRatio",
+                  "silenceRatio",
+                  "signalQualityProxy",
+                  "microphonePresent"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "embeddingPca",
+              "embeddingVariation",
+              "eventScores",
+              "mfccMeanStd",
+              "spectralAndEnergy",
+              "acousticNoveltyIndex",
+              "quality"
+            ],
+            "additionalProperties": false
+          },
+          "vision": {
+            "type": "object",
+            "properties": {
+              "personCountEstimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "occupancyIndex": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "meanSpeed": {
+                "type": "number",
+                "minimum": 0
+              },
+              "stoppedRatio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "counterFlowRatio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "flowInRate": {
+                "type": "number",
+                "minimum": 0
+              },
+              "flowOutRate": {
+                "type": "number",
+                "minimum": 0
+              },
+              "densityGrowthRate": {
+                "type": "number"
+              },
+              "opticalFlowMean": {
+                "type": "number",
+                "minimum": 0
+              },
+              "opticalFlowVariance": {
+                "type": "number",
+                "minimum": 0
+              },
+              "quality": {
+                "type": "object",
+                "properties": {
+                  "detectionCoverage": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "frameDropRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "blurProxy": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "occlusionProxy": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "cameraPresent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "detectionCoverage",
+                  "frameDropRatio",
+                  "blurProxy",
+                  "occlusionProxy",
+                  "cameraPresent"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "personCountEstimate",
+              "occupancyIndex",
+              "meanSpeed",
+              "stoppedRatio",
+              "counterFlowRatio",
+              "flowInRate",
+              "flowOutRate",
+              "densityGrowthRate",
+              "opticalFlowMean",
+              "opticalFlowVariance",
+              "quality"
+            ],
+            "additionalProperties": false
+          },
+          "interaction": {
+            "type": "object",
+            "properties": {
+              "densityGrowthXAudioNovelty": {
+                "type": "number"
+              },
+              "stoppedXCounterFlow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "crowdSoundXFlowSlowdown": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "qualityAgreement": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "densityGrowthXAudioNovelty",
+              "stoppedXCounterFlow",
+              "crowdSoundXFlowSlowdown",
+              "qualityAgreement"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "windowStart",
+          "windowEnd",
+          "syncErrorMs",
+          "windowQuality",
+          "audio",
+          "vision",
+          "interaction"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "deviceSoftwareVersion": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventType",
+    "featureSchemaVersion",
+    "modelFeatureVersion",
+    "observationId",
+    "stationId",
+    "zoneId",
+    "deviceId",
+    "sessionId",
+    "sequenceNo",
+    "windowStart",
+    "windowEnd",
+    "syncErrorMs",
+    "modeCandidate",
+    "windowFeatures",
+    "deviceSoftwareVersion"
+  ],
+  "additionalProperties": false,
+  "$comment": "JSON Schema validates shape and dimensions. Runtime must additionally validate six consecutive non-overlapping 5-second windows oldest-to-newest, monotonic sequence, timestamps, windowEnd-windowStart=5s, event envelope times equal newest window, and MULTIMODAL synchronization <=250ms."
+}

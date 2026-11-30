@@ -1,0 +1,60 @@
+{
+  "ontologyVersion": "audio-event-ontology-v1.0",
+  "featureSchemaVersion": "fusion-features-v1",
+  "encoder": "YAMNet-AudioSet-521",
+  "patchDurationSeconds": 0.96,
+  "patchHopSeconds": 0.48,
+  "completePatchesPer5SecondWindow": 9,
+  "classes": [
+    {
+      "order": 0,
+      "yamnetClassIndex": 48,
+      "mid": "/m/07pbtc8",
+      "name": "Walk, footsteps"
+    },
+    {
+      "order": 1,
+      "yamnetClassIndex": 61,
+      "mid": "/m/053hz1",
+      "name": "Cheering"
+    },
+    {
+      "order": 2,
+      "yamnetClassIndex": 62,
+      "mid": "/m/028ght",
+      "name": "Applause"
+    },
+    {
+      "order": 3,
+      "yamnetClassIndex": 63,
+      "mid": "/m/07rkbfh",
+      "name": "Chatter"
+    },
+    {
+      "order": 4,
+      "yamnetClassIndex": 64,
+      "mid": "/m/03qtwd",
+      "name": "Crowd"
+    },
+    {
+      "order": 5,
+      "yamnetClassIndex": 65,
+      "mid": "/m/07p6fty",
+      "name": "Hubbub, speech noise, speech babble"
+    },
+    {
+      "order": 6,
+      "yamnetClassIndex": 323,
+      "mid": "/m/07jdr",
+      "name": "Train"
+    },
+    {
+      "order": 7,
+      "yamnetClassIndex": 324,
+      "mid": "/m/04zmvq",
+      "name": "Train whistle"
+    }
+  ],
+  "safetyNotice": "Environmental sound-event scores only. Never speech transcripts, speaker identity, emotion labels, or standalone congestion triggers.",
+  "pinnedClassMapSha256": "68cdb7a8f4fa22a30939891f95ee7a15001790d02df990997079ce1d11a2476e"
+}

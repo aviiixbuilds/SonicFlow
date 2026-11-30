@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicflow.local/schemas/device-heartbeat.schema.json",
+  "title": "SONICFLOW DEVICE_HEARTBEAT event",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "eventType": {
+      "type": "string",
+      "const": "DEVICE_HEARTBEAT"
+    },
+    "heartbeatId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deviceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "zoneId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bootId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "heartbeatSequenceNo": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statusAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "agentState": {
+      "type": "string",
+      "enum": [
+        "STOPPED",
+        "STARTING",
+        "READY",
+        "CAPTURING",
+        "DEGRADED",
+        "STOPPING",
+        "ERROR"
+      ]
+    },
+    "audioPresent": {
+      "type": "boolean"
+    },
+    "videoPresent": {
+      "type": "boolean"
+    },
+    "lastFeatureSequenceNo": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "edgeSoftwareVersion": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventType",
+    "heartbeatId",
+    "deviceId",
+    "stationId",
+    "zoneId",
+    "bootId",
+    "heartbeatSequenceNo",
+    "statusAt",
+    "agentState",
+    "audioPresent",
+    "videoPresent",
+    "lastFeatureSequenceNo",
+    "edgeSoftwareVersion"
+  ],
+  "additionalProperties": false
+}

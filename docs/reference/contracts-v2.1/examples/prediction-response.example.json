@@ -1,0 +1,36 @@
+{
+  "observationId": "edge-01:session-001:000006",
+  "predictionId": "pred-000006",
+  "currentState": "FLOW_BUILDUP",
+  "forecastStatus": "VALID",
+  "forecastMode": "MULTIMODAL",
+  "h30": 0.42,
+  "h30_60": 0.31,
+  "pCongestion30s": 0.42,
+  "pCongestion60s": 0.4498,
+  "riskState": "WATCH",
+  "topContributors": [
+    {
+      "group": "visual_flow",
+      "direction": "increases_score",
+      "featureName": "stoppedRatio",
+      "displayValue": 0.32
+    },
+    {
+      "group": "cross_modal_interaction",
+      "direction": "increases_score",
+      "featureName": "densityGrowthXAudioNovelty",
+      "displayValue": 0.0045
+    }
+  ],
+  "dataQuality": {
+    "audio": "GOOD",
+    "vision": "GOOD",
+    "sync": "GOOD"
+  },
+  "modelVersion": "fusion-1.0.0",
+  "featureSchemaVersion": "fusion-features-v1",
+  "calibrationVersion": "calibration-1.0.0",
+  "predictionAt": "2026-11-30T10:00:31Z",
+  "reason": null
+}

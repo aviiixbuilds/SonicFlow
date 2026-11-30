@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowConnectOwnClientIdOnly",
+      "Effect": "Allow",
+      "Action": "iot:Connect",
+      "Resource": "arn:aws:iot:ap-south-1:${AWS::AccountId}:client/sonicflow-${StationId}-${DeviceId}"
+    },
+    {
+      "Sid": "AllowPublishOwnTelemetryAndStatusOnly",
+      "Effect": "Allow",
+      "Action": "iot:Publish",
+      "Resource": [
+        "arn:aws:iot:ap-south-1:${AWS::AccountId}:topic/sonicflow/v1/${StationId}/${ZoneId}/${DeviceId}/telemetry",
+        "arn:aws:iot:ap-south-1:${AWS::AccountId}:topic/sonicflow/v1/${StationId}/${ZoneId}/${DeviceId}/status"
+      ]
+    },
+    {
+      "Sid": "DenyWildcardAndCrossDeviceTopics",
+      "Effect": "Deny",
+      "Action": [
+        "iot:Publish",
+        "iot:Subscribe"
+      ],
+      "Resource": [
+        "arn:aws:iot:ap-south-1:${AWS::AccountId}:topic/sonicflow/v1/*/+*",
+        "arn:aws:iot:ap-south-1:${AWS::AccountId}:topic/sonicflow/v1/*/#*"
+      ]
+    }
+  ]
+}

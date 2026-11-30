@@ -1,0 +1,119 @@
+{
+  "featureSchemaVersion": "fusion-features-v1",
+  "windowDurationSeconds": 5,
+  "contextWindows": 6,
+  "windowOrder": "oldest_to_newest",
+  "modalities": {
+    "audio": {
+      "sampleRateHz": 16000,
+      "channels": 1,
+      "yamnetPatchDurationSeconds": 0.96,
+      "yamnetPatchHopSeconds": 0.48,
+      "completePatchesPer5SecondWindow": 9,
+      "embeddingPcaDimensions": 32,
+      "embeddingVariationDimensions": 8,
+      "eventScores": [
+        {
+          "name": "Walk, footsteps",
+          "yamnetClassIndex": 48
+        },
+        {
+          "name": "Cheering",
+          "yamnetClassIndex": 61
+        },
+        {
+          "name": "Applause",
+          "yamnetClassIndex": 62
+        },
+        {
+          "name": "Chatter",
+          "yamnetClassIndex": 63
+        },
+        {
+          "name": "Crowd",
+          "yamnetClassIndex": 64
+        },
+        {
+          "name": "Hubbub, speech noise, speech babble",
+          "yamnetClassIndex": 65
+        },
+        {
+          "name": "Train",
+          "yamnetClassIndex": 323
+        },
+        {
+          "name": "Train whistle",
+          "yamnetClassIndex": 324
+        }
+      ],
+      "mfcc": {
+        "coefficients": 13,
+        "frameMs": 25,
+        "hopMs": 10,
+        "fftSize": 512,
+        "melBands": 64,
+        "minHz": 50,
+        "maxHz": 7600,
+        "dct": "orthonormal_DCT_II"
+      },
+      "featureOrder": [
+        "embeddingPca[32]",
+        "embeddingVariation[8]",
+        "eventScores[8]",
+        "mfccMeanStd[26]",
+        "spectralAndEnergy[6]",
+        "acousticNoveltyIndex"
+      ]
+    },
+    "vision": {
+      "detector": "RTMDet-tiny (exact config/checkpoint pinned separately)",
+      "tracker": "ByteTrack",
+      "inputSize": [
+        640,
+        640
+      ],
+      "sampleFps": 3,
+      "featureOrder": [
+        "personCountEstimate",
+        "occupancyIndex",
+        "meanSpeed",
+        "stoppedRatio",
+        "counterFlowRatio",
+        "flowInRate",
+        "flowOutRate",
+        "densityGrowthRate",
+        "opticalFlowMean",
+        "opticalFlowVariance"
+      ],
+      "speedUnit": "image_diagonal_per_second_unless_ground_plane_calibrated"
+    }
+  },
+  "interactionFeatureOrder": [
+    "densityGrowthXAudioNovelty",
+    "stoppedXCounterFlow",
+    "crowdSoundXFlowSlowdown",
+    "qualityAgreement"
+  ],
+  "trendFeatureOrder": [
+    "occupancyIndex",
+    "meanSpeed",
+    "stoppedRatio",
+    "counterFlowRatio",
+    "flowInRate",
+    "flowOutRate",
+    "densityGrowthRate",
+    "acousticNoveltyIndex",
+    "crowdSoundContext"
+  ],
+  "forecast": {
+    "h30": "P(onset in (t,t+30s] | at risk at t, history)",
+    "h30_60": "P(onset in (t+30s,t+60s] | no onset in first interval, history)",
+    "pCongestion30s": "h30",
+    "pCongestion60s": "h30 + (1-h30)*h30_60"
+  },
+  "notes": [
+    "These are engineering contract defaults; model/checkpoint hashes, scaler/PCA matrices and zone-specific calibration must be pinned in the actual trained bundle.",
+    "Event class scores are environmental context only; never speech/emotion/panic inference.",
+    "JSON Schema does not replace runtime timestamp/consecutiveness/monotonic sequence checks."
+  ]
+}

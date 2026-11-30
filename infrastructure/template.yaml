@@ -1,0 +1,634 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SONICFLOW (PRD v2.2) — Multimodal Predictive Crowd-Flow Intelligence Data Plane.
+  AWS IoT Core (X.509 mTLS) -> 2 IoT Rules -> SQS Standard (+DLQ) -> Inference Lambda
+  -> DynamoDB (5 Tables + AlertIdIndex GSI) + S3 Model Registry + Cognito JWT API Gateway
+  + CloudFront Private S3 Origin (OAC) + CloudWatch Alarms + AWS Budgets.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: demo
+    AllowedValues: [dev, demo]
+    Description: Deployment environment prefix.
+  StationId:
+    Type: String
+    Default: demo-station-01
+    Description: Default station identifier for initial IoT Thing policy scoping.
+  ZoneId:
+    Type: String
+    Default: platform-east
+    Description: Default zone identifier for initial IoT Thing policy scoping.
+  DeviceId:
+    Type: String
+    Default: edge-01
+    Description: Provisioned edge device identifier.
+  IoTCertificateArn:
+    Type: String
+    Default: ""
+    Description: Optional ARN of externally provisioned X.509 device certificate (never store private key in Git).
+  ModelBundleVersion:
+    Type: String
+    Default: "1.0.0"
+    Description: Pinned immutable model bundle version in S3 Model Registry.
+  MonthlyBudgetLimitUsd:
+    Type: Number
+    Default: 15
+    Description: Monthly AWS Budget threshold in USD for cost guardrail notifications (PRD §19.4).
+  BudgetAlertEmail:
+    Type: String
+    Default: "team-sonicflow@example.com"
+    Description: Notification email for AWS Budgets 50%, 80%, and 100% alerts.
+
+Conditions:
+  HasIoTCertificateArn: !Not [!Equals [!Ref IoTCertificateArn, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 1024
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        SONICFLOW_EXECUTION_ENV: AWS_CLOUD
+        FEATURE_SCHEMA_VERSION: fusion-features-v1
+        MODEL_BUNDLE_VERSION: !Ref ModelBundleVersion
+
+Resources:
+  # ============================================================================
+  # 1. AMAZON S3 — PRIVATE MODEL REGISTRY & PRIVATE FRONTEND ORIGIN
+  # ============================================================================
+  SonicFlowModelRegistryBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SonicFlowFrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SonicFlowFrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "sonicflow-${EnvironmentName}-frontend-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SonicFlowDashboardDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        Origins:
+          - Id: PrivateS3FrontendOrigin
+            DomainName: !GetAtt SonicFlowFrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SonicFlowFrontendOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: PrivateS3FrontendOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  SonicFlowFrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SonicFlowFrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${SonicFlowFrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SonicFlowDashboardDistribution}"
+
+  # ============================================================================
+  # 2. AMAZON DYNAMODB — 5 TABLES + AlertIdIndex GSI + TTL (PRD §13.6)
+  # ============================================================================
+  ZoneObservationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "sonicflow-${EnvironmentName}-ZoneObservations"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttlEpochSeconds
+        Enabled: true
+
+  ZoneStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "sonicflow-${EnvironmentName}-ZoneState"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+
+  ZoneAlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "sonicflow-${EnvironmentName}-ZoneAlerts"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: alertId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: AlertIdIndex
+          KeySchema:
+            - AttributeName: alertId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  EdgeDevicesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "sonicflow-${EnvironmentName}-EdgeDevices"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+
+  SessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "sonicflow-${EnvironmentName}-Sessions"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+
+  # ============================================================================
+  # 3. AMAZON SQS STANDARD QUEUE + DEAD-LETTER QUEUE (PRD §12.5)
+  # ============================================================================
+  SonicFlowIngestionDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "sonicflow-${EnvironmentName}-ingestion-dlq"
+      MessageRetentionPeriod: 604800 # 7 days
+
+  SonicFlowIngestionQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "sonicflow-${EnvironmentName}-ingestion-queue"
+      VisibilityTimeout: 180 # 6x Lambda 30s timeout (PRD §12.5)
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SonicFlowIngestionDLQ.Arn
+        maxReceiveCount: 5
+
+  # ============================================================================
+  # 4. AWS IOT CORE — THING, SCOPED DEVICE POLICY & 2 IOT SQL RULES (PRD §12.3–12.5)
+  # ============================================================================
+  SonicFlowEdgeThing:
+    Type: AWS::IoT::Thing
+    Properties:
+      ThingName: !Sub "sonicflow-${StationId}-${DeviceId}"
+      AttributePayload:
+        Attributes:
+          stationId: !Ref StationId
+          zoneId: !Ref ZoneId
+          deviceId: !Ref DeviceId
+
+  SonicFlowDeviceScopedPolicy:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyName: !Sub "sonicflow-${EnvironmentName}-${StationId}-${DeviceId}-policy"
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowConnectOwnClientIdOnly
+            Effect: Allow
+            Action: iot:Connect
+            Resource: !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:client/sonicflow-${StationId}-${DeviceId}"
+          - Sid: AllowPublishOwnTelemetryAndStatusOnly
+            Effect: Allow
+            Action: iot:Publish
+            Resource:
+              - !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/sonicflow/v1/${StationId}/${ZoneId}/${DeviceId}/telemetry"
+              - !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/sonicflow/v1/${StationId}/${ZoneId}/${DeviceId}/status"
+
+  SonicFlowIoTRuleToSqsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: iot.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: IoTRuleSendToIngestionQueueOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt SonicFlowIngestionQueue.Arn
+
+  SonicFlowTelemetryIoTRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: !Sub "sonicflow_${EnvironmentName}_telemetry_to_sqs"
+      TopicRulePayload:
+        AwsIotSqlVersion: '2016-03-23'
+        Description: Routes FEATURE_OBSERVATION telemetry to SQS Standard queue
+        RuleDisabled: false
+        Sql: "SELECT * FROM 'sonicflow/v1/+/+/+/telemetry'"
+        Actions:
+          - Sqs:
+              QueueUrl: !Ref SonicFlowIngestionQueue
+              RoleArn: !GetAtt SonicFlowIoTRuleToSqsRole.Arn
+              UseBase64: false
+
+  SonicFlowHeartbeatIoTRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: !Sub "sonicflow_${EnvironmentName}_status_to_sqs"
+      TopicRulePayload:
+        AwsIotSqlVersion: '2016-03-23'
+        Description: Routes DEVICE_HEARTBEAT status events to SQS Standard queue
+        RuleDisabled: false
+        Sql: "SELECT * FROM 'sonicflow/v1/+/+/+/status'"
+        Actions:
+          - Sqs:
+              QueueUrl: !Ref SonicFlowIngestionQueue
+              RoleArn: !GetAtt SonicFlowIoTRuleToSqsRole.Arn
+              UseBase64: false
+
+  # ============================================================================
+  # 5. AWS LAMBDA — INFERENCE & EVENT DISPATCHER (PRD §12.6)
+  # ============================================================================
+  SonicFlowInferenceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "sonicflow-${EnvironmentName}-inference"
+      CodeUri: ../
+      Handler: backend.inference_lambda.handler.lambda_handler
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          MODEL_S3_BUCKET: !Ref SonicFlowModelRegistryBucket
+          MODEL_S3_PREFIX: !Sub "artifacts/v${ModelBundleVersion}"
+          ZONE_OBSERVATIONS_TABLE: !Ref ZoneObservationsTable
+          ZONE_STATE_TABLE: !Ref ZoneStateTable
+          ZONE_ALERTS_TABLE: !Ref ZoneAlertsTable
+          EDGE_DEVICES_TABLE: !Ref EdgeDevicesTable
+          SESSIONS_TABLE: !Ref SessionsTable
+      Policies:
+        - Statement:
+            - Sid: ReadModelBundleFromPrivateS3PrefixOnly
+              Effect: Allow
+              Action:
+                - s3:GetObject
+              Resource: !Sub "${SonicFlowModelRegistryBucket.Arn}/artifacts/*"
+            - Sid: WriteObservationsStateAlertsDevicesSessions
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt ZoneObservationsTable.Arn
+                - !GetAtt ZoneStateTable.Arn
+                - !GetAtt ZoneAlertsTable.Arn
+                - !Sub "${ZoneAlertsTable.Arn}/index/AlertIdIndex"
+                - !GetAtt EdgeDevicesTable.Arn
+                - !GetAtt SessionsTable.Arn
+      Events:
+        SqsIngestionEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SonicFlowIngestionQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
+  # ============================================================================
+  # 6. AMAZON COGNITO USER POOL, GROUPS & API GATEWAY HTTP API + API LAMBDA
+  # ============================================================================
+  SonicFlowOperatorUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "sonicflow-${EnvironmentName}-operators"
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: allowedStations
+          AttributeDataType: String
+          Mutable: true
+
+  SonicFlowOperatorUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "sonicflow-${EnvironmentName}-dashboard-client"
+      UserPoolId: !Ref SonicFlowOperatorUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  CognitoGroupOperator:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: operator
+      Description: Station/control-room operator group
+      UserPoolId: !Ref SonicFlowOperatorUserPool
+
+  CognitoGroupSupervisor:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: supervisor
+      Description: Crowd-management/security supervisor group
+      UserPoolId: !Ref SonicFlowOperatorUserPool
+
+  CognitoGroupAdmin:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: admin
+      Description: Edge maintainer & system administrator group
+      UserPoolId: !Ref SonicFlowOperatorUserPool
+
+  SonicFlowHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - !Sub "https://${SonicFlowDashboardDistribution.DomainName}"
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: "$request.header.Authorization"
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${SonicFlowOperatorUserPool}"
+              audience:
+                - !Ref SonicFlowOperatorUserPoolClient
+
+  SonicFlowApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "sonicflow-${EnvironmentName}-api"
+      CodeUri: ../
+      Handler: backend.api_lambda.handler.api_lambda_handler
+      Environment:
+        Variables:
+          SONICFLOW_CORS_ORIGIN: !Sub "https://${SonicFlowDashboardDistribution.DomainName}"
+          COGNITO_USER_POOL_ID: !Ref SonicFlowOperatorUserPool
+          ZONE_OBSERVATIONS_TABLE: !Ref ZoneObservationsTable
+          ZONE_STATE_TABLE: !Ref ZoneStateTable
+          ZONE_ALERTS_TABLE: !Ref ZoneAlertsTable
+          EDGE_DEVICES_TABLE: !Ref EdgeDevicesTable
+          SESSIONS_TABLE: !Ref SessionsTable
+      Policies:
+        - Statement:
+            - Sid: ReadTablesAndUpdateAlertsOnly
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt ZoneObservationsTable.Arn
+                - !GetAtt ZoneStateTable.Arn
+                - !GetAtt ZoneAlertsTable.Arn
+                - !Sub "${ZoneAlertsTable.Arn}/index/AlertIdIndex"
+                - !GetAtt EdgeDevicesTable.Arn
+                - !GetAtt SessionsTable.Arn
+      Events:
+        GetStations:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/stations
+            Method: GET
+        GetStationZones:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/stations/{stationId}/zones
+            Method: GET
+        GetZoneState:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/stations/{stationId}/zones/{zoneId}/state
+            Method: GET
+        GetZoneObservations:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/stations/{stationId}/zones/{zoneId}/observations
+            Method: GET
+        GetAlerts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/alerts
+            Method: GET
+        PostAlertAck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/alerts/{alertId}/acknowledgements
+            Method: POST
+        PostAlertResolution:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/alerts/{alertId}/resolution
+            Method: POST
+        GetSession:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/sessions/{sessionId}
+            Method: GET
+        GetDeviceHealth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/devices/{deviceId}/health
+            Method: GET
+        GetSystemHealth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/system/health
+            Method: GET
+
+  # ============================================================================
+  # 7. AMAZON CLOUDWATCH ALARMS & AWS BUDGETS COST GUARDRAILS (PRD §12.1, §19.4)
+  # ============================================================================
+  DLQMessagesVisibleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "sonicflow-${EnvironmentName}-dlq-messages-visible"
+      AlarmDescription: Alerts when poison-pill or invalid schema telemetry messages land in SQS DLQ (TC-015)
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt SonicFlowIngestionDLQ.QueueName
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+  InferenceLambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "sonicflow-${EnvironmentName}-inference-lambda-errors"
+      AlarmDescription: Alerts on unexpected errors or corrupt model bundle checksums in Inference Lambda (TC-014)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref SonicFlowInferenceFunction
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+  SonicFlowMonthlyCostBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "sonicflow-${EnvironmentName}-monthly-cost-guardrail"
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetLimitUsd
+          Unit: USD
+        TimeUnit: MONTHLY
+        BudgetType: COST
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+
+Outputs:
+  CloudFrontDashboardHttpsUrl:
+    Description: Public HTTPS Prototype URL served via CloudFront with Private S3 Origin (OAC)
+    Value: !Sub "https://${SonicFlowDashboardDistribution.DomainName}"
+  ApiGatewayBaseUrl:
+    Description: Authenticated API Gateway HTTP API endpoint
+    Value: !Sub "https://${SonicFlowHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID for operator authentication
+    Value: !Ref SonicFlowOperatorUserPool
+  CognitoUserPoolClientId:
+    Description: Cognito App Client ID
+    Value: !Ref SonicFlowOperatorUserPoolClient
+  IngestionQueueUrl:
+    Description: SQS Standard Ingestion Queue URL
+    Value: !Ref SonicFlowIngestionQueue
+  IngestionDLQUrl:
+    Description: SQS Dead-Letter Queue URL
+    Value: !Ref SonicFlowIngestionDLQ
+  ModelRegistryBucketName:
+    Description: Private S3 Model Registry Bucket
+    Value: !Ref SonicFlowModelRegistryBucket

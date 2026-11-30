@@ -1,0 +1,18 @@
+# SONICFLOW — Architectural & Engineering Decisions Log (`DECISIONS.md`)
+
+| ID | Area | Decision | Status | Rationale / Reference |
+| :--- | :--- | :--- | :---: | :--- |
+| **AD-01** | Edge Runtime | Python 3.11+ edge agent managed with `uv` | Locked | PRD §5.1, §6.1. Keeps raw audio/video local; deterministic feature extraction and X.509 mTLS MQTT publishing. |
+| **AD-02** | Privacy Boundary | Local audio/vision encoders; cloud tabular fusion inference | Locked | PRD §5.1, §15.1. Raw passenger media stays on the edge device by default; only compact 6-window feature telemetry is sent to AWS. |
+| **AD-03** | Temporal Context | 5.0-second base window; 6 consecutive windows (30.0s history) | Locked | PRD §6.3, §9.1. Ordered oldest-to-newest (`windowFeatures[0..5]`); envelope timestamps match `windowFeatures[5]`. |
+| **AD-04** | AWS Data Plane | AWS IoT Core → 2 IoT SQL Rules → SQS Standard + DLQ → Lambda → DynamoDB | Locked | PRD §5.1, §12.1. Managed device ingestion with buffering, retries, idempotency, and monotonic state updates. |
+| **AD-05** | Fusion Model | Logistic Regression baseline + XGBoost primary model (current-state + 2 hazard heads) | Locked | PRD §9.4, §11.2. Suitable for compact engineered features; TreeSHAP provides grouped feature contributions. |
+| **AD-06** | Forecast Semantics | Separate 4-class `currentState` and conditional hazards `h30`, `h30_60` | Locked | PRD §9.3, §11.3. `p30 = h30`, `p60 = h30 + (1 - h30) * h30_60` ensures `0 <= p30 <= p60 <= 1`. Null probabilities when `CONGESTED` or degraded. |
+| **AD-07** | Degraded Modes | Explicit `MULTIMODAL`, `VISION_ONLY`, `AUDIO_STATUS_ONLY`, `NO_PREDICTION` | Locked | PRD §3.2, §9.6. Separate trained/calibrated bundle required for `VISION_ONLY`; never zero-impute missing audio into multimodal model. |
+| **AD-08** | Infrastructure as Code | AWS SAM / CloudFormation targeting `ap-south-1` (Mumbai) | Locked | PRD §5.1, §12.2, §12.8. Reproducible deployment with least-privilege IAM, private S3 + CloudFront OAC, and Cognito JWT API Gateway authorizer. |
+| **AD-09** | Contract Reference Integrity | Preserve original v2.1 contract bundle untouched in `docs/reference/contracts-v2.1/` | Locked | Master Execution Prompt §4.1. Corrected `prediction-response.example.json` (`pCongestion60s = 0.5998`) stored in `docs/contracts/examples/`. |
+| **AD-10** | First-Window Density Growth | Compute window-1 `densityGrowthRate` via OLS linear regression over frame timestamps | Locked | Master Execution Prompt §4.2. Avoids zero-imputation while satisfying `feature-observation.schema.json`. |
+| **AD-11** | Alert Lookup | `AlertIdIndex` GSI (`PK = alertId`) on DynamoDB `ZoneAlerts` + server-side scope check | Locked | Master Execution Prompt §4.3. Enables $O(1)$ lookup for `POST /v1/alerts/{alertId}/acknowledgements` and `/resolution` without table scans. |
+| **AD-12** | Development Dataset | `SONICFLOW-INDIA-PILOT-v1` deterministic multi-session synthetic dataset & replay fixtures | Locked | Master Execution Prompt §4.4. Explicitly labeled as synthetic/exploratory; real recording ingestion and 2-annotator adjudication pipeline also provided. |
+| **AD-13** | Audio Feature Pipeline | Frozen 8-class YAMNet ontology (`48, 61, 62, 63, 64, 65, 323, 324`), 9 patches/5s, PCA32, 26-D MFCC, Isolation Forest novelty | Locked | PRD §7.2–7.4. Acoustic novelty is contextual only and never independently triggers a congestion alert. |
+| **AD-14** | Vision Pipeline & Licensing | RTMDet-tiny architecture/ONNX runtime + MIT-clean ByteTrack + OpenCV Farneback optical flow | Locked | PRD §8.2–8.3. Avoids AGPL-3.0 (Ultralytics) and GPL-3.0 (`cython-bbox`) dependencies; all licenses recorded in `THIRD_PARTY_NOTICES.md`. |

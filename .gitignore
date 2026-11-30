@@ -1,0 +1,46 @@
+# Byte-compile / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Secrets, Certificates & Private Keys (NEVER COMMIT)
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+certs/
+secrets/
+.env
+.env.*
+!.env.example
+.aws/
+
+# Raw media & unconsented recordings (NEVER COMMIT)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.wav
+*.flac
+raw_media/
+recordings/
+
+# Local runtime state & databases
+*.sqlite3
+*.db
+.aws-sam/
+.DS_Store

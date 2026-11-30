@@ -1,0 +1,38 @@
+{
+  "calibrationVersion": "calibration-1.0.0",
+  "method": "validation_platt_sigmoid",
+  "fittedSplit": "val",
+  "modes": {
+    "MULTIMODAL": {
+      "h30": {
+        "a": 1.432314,
+        "b": 2.911846
+      },
+      "h30_60": {
+        "a": 0.902713,
+        "b": 0.253481
+      }
+    },
+    "VISION_ONLY": {
+      "h30": {
+        "a": 0.944446,
+        "b": -1.033047
+      },
+      "h30_60": {
+        "a": 0.459744,
+        "b": -0.721308
+      }
+    }
+  },
+  "alertThresholds": {
+    "watchEntryP30": 0.38,
+    "watchEntryP60": 0.52,
+    "watchExitP30": 0.28,
+    "escalatingEntryP30": 0.6,
+    "escalatingEntryP60": 0.72,
+    "reviewRequiredEntryP30": 0.78,
+    "hysteresisEntryWindows": 2,
+    "hysteresisExitWindows": 3,
+    "staleThresholdSeconds": 25
+  }
+}

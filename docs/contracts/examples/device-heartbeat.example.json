@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0",
+  "eventType": "DEVICE_HEARTBEAT",
+  "heartbeatId": "edge-01:boot-07:000045",
+  "deviceId": "edge-01",
+  "stationId": "demo-station-01",
+  "zoneId": "platform-east",
+  "bootId": "boot-07",
+  "heartbeatSequenceNo": 45,
+  "statusAt": "2026-11-30T10:00:30Z",
+  "agentState": "CAPTURING",
+  "audioPresent": true,
+  "videoPresent": true,
+  "lastFeatureSequenceNo": 6,
+  "edgeSoftwareVersion": "edge-0.1.0"
+}

@@ -1,0 +1,128 @@
+{
+  "configVersion": "station-zones-v1.0",
+  "stations": [
+    {
+      "stationId": "demo-station-01",
+      "stationName": "Mumbai Central Suburban Concourse (Controlled Demo Benchmark)",
+      "region": "ap-south-1",
+      "timezone": "Asia/Kolkata",
+      "allowedGroups": ["operator", "supervisor", "admin"],
+      "zones": [
+        {
+          "zoneId": "platform-east",
+          "zoneName": "Platform 3 East FOB Landing",
+          "deviceId": "edge-01",
+          "cameraId": "cam-east-01",
+          "microphoneId": "mic-east-01",
+          "polygonVersion": "poly-v1.0",
+          "cameraCalibrationVersion": "uncalibrated-image-plane-v1",
+          "groundPlaneCalibrated": false,
+          "speedUnit": "image_diagonal_per_second",
+          "maxReferencePersonCount": 65,
+          "stoppedSpeedThreshold": 0.045,
+          "dominantFlowUnitVector": [0.866, -0.5],
+          "polygonNormalized": [
+            [0.12, 0.18],
+            [0.88, 0.18],
+            [0.94, 0.88],
+            [0.06, 0.88]
+          ],
+          "virtualLines": [
+            {
+              "lineId": "line-inflow-east",
+              "p1": [0.15, 0.52],
+              "p2": [0.85, 0.52],
+              "inflowNormal": [0.0, 1.0]
+            }
+          ]
+        },
+        {
+          "zoneId": "fob-north-stairs",
+          "zoneName": "North Foot-Over-Bridge Stairway Entry",
+          "deviceId": "edge-02",
+          "cameraId": "cam-fob-02",
+          "microphoneId": "mic-fob-02",
+          "polygonVersion": "poly-v1.0",
+          "cameraCalibrationVersion": "uncalibrated-image-plane-v1",
+          "groundPlaneCalibrated": false,
+          "speedUnit": "image_diagonal_per_second",
+          "maxReferencePersonCount": 55,
+          "stoppedSpeedThreshold": 0.04,
+          "dominantFlowUnitVector": [0.0, -1.0],
+          "polygonNormalized": [
+            [0.18, 0.15],
+            [0.82, 0.15],
+            [0.86, 0.9],
+            [0.14, 0.9]
+          ],
+          "virtualLines": [
+            {
+              "lineId": "line-fob-throat",
+              "p1": [0.2, 0.48],
+              "p2": [0.8, 0.48],
+              "inflowNormal": [0.0, -1.0]
+            }
+          ]
+        },
+        {
+          "zoneId": "concourse-gate-b",
+          "zoneName": "West Ticket Concourse & Exit Gate B",
+          "deviceId": "edge-03",
+          "cameraId": "cam-gateb-03",
+          "microphoneId": "mic-gateb-03",
+          "polygonVersion": "poly-v1.0",
+          "cameraCalibrationVersion": "uncalibrated-image-plane-v1",
+          "groundPlaneCalibrated": false,
+          "speedUnit": "image_diagonal_per_second",
+          "maxReferencePersonCount": 75,
+          "stoppedSpeedThreshold": 0.05,
+          "dominantFlowUnitVector": [-0.707, 0.707],
+          "polygonNormalized": [
+            [0.1, 0.2],
+            [0.9, 0.2],
+            [0.92, 0.85],
+            [0.08, 0.85]
+          ],
+          "virtualLines": [
+            {
+              "lineId": "line-gate-b-corridor",
+              "p1": [0.22, 0.55],
+              "p2": [0.78, 0.55],
+              "inflowNormal": [-0.707, 0.707]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stationId": "restricted-station-02",
+      "stationName": "Dadar Terminus Transfer Corridor (Scope-Restricted Test Station)",
+      "region": "ap-south-1",
+      "timezone": "Asia/Kolkata",
+      "allowedGroups": ["admin"],
+      "zones": [
+        {
+          "zoneId": "transfer-deck-a",
+          "zoneName": "Central-Western Transfer Deck A",
+          "deviceId": "edge-04",
+          "cameraId": "cam-dadar-01",
+          "microphoneId": "mic-dadar-01",
+          "polygonVersion": "poly-v1.0",
+          "cameraCalibrationVersion": "uncalibrated-image-plane-v1",
+          "groundPlaneCalibrated": false,
+          "speedUnit": "image_diagonal_per_second",
+          "maxReferencePersonCount": 80,
+          "stoppedSpeedThreshold": 0.045,
+          "dominantFlowUnitVector": [1.0, 0.0],
+          "polygonNormalized": [
+            [0.1, 0.1],
+            [0.9, 0.1],
+            [0.9, 0.9],
+            [0.1, 0.9]
+          ],
+          "virtualLines": []
+        }
+      ]
+    }
+  ]
+}

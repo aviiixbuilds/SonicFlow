@@ -1,0 +1,45 @@
+{
+  "rubricVersion": "annotation-rubric-v1.0",
+  "datasetScope": "SONICFLOW-INDIA",
+  "minimumSustainedDurationSeconds": 10.0,
+  "requiredCriteriaCountForOnset": 2,
+  "totalOperationalCriteria": 3,
+  "operationalCriteria": [
+    {
+      "id": "CRIT-1",
+      "name": "Queue / Backlog Expansion into Circulation Path",
+      "description": "A queue or backlog persists and expands into a defined circulation path, access point, or crossing area, materially restricting passage."
+    },
+    {
+      "id": "CRIT-2",
+      "name": "Persistent Stop-and-Go or Near-Stationary Movement",
+      "description": "Pedestrian movement becomes persistently stop-and-go or near-stationary (stoppedRatio elevated above zone threshold) in the affected zone, rather than a momentary pause."
+    },
+    {
+      "id": "CRIT-3",
+      "name": "Sustained Throughput Mismatch across Virtual Counting Line",
+      "description": "Observed outflow through a virtual counting line falls while inflow or queue occupancy remains elevated/increasing, indicating a sustained throughput mismatch."
+    }
+  ],
+  "labelTaxonomy": [
+    "NORMAL_FLOW",
+    "FLOW_BUILDUP",
+    "CONGESTION_ONSET",
+    "SUSTAINED_CONGESTION",
+    "RECOVERY",
+    "ENVIRONMENTAL_DISTURBANCE",
+    "INVALID_SENSOR"
+  ],
+  "circularityGuardrail": "Ground-truth congestion state and onset labels are assigned strictly from visual/operational criteria on the video timeline. Annotators do not view audio anomaly scores or model predictions during labelling.",
+  "adjudicationPolicy": {
+    "independentAnnotatorsRequired": 2,
+    "onsetDisagreementToleranceSeconds": 5.0,
+    "resolution": "If Annotator A and Annotator B disagree on onset timestamp by more than 5.0 seconds or disagree on flow state, an Adjudicator reviews the clip or marks the episode UNCERTAIN (excluded from supervised training)."
+  },
+  "prohibitedInferences": [
+    "stampede_prediction",
+    "panic_or_emotion_detection",
+    "human_intent_inference",
+    "statutory_safe_capacity_certification"
+  ]
+}

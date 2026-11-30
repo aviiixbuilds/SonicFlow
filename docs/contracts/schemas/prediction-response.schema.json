@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicflow.local/schemas/prediction-response.schema.json",
+  "title": "SONICFLOW prediction response",
+  "type": "object",
+  "properties": {
+    "observationId": {
+      "type": "string"
+    },
+    "predictionId": {
+      "type": "string"
+    },
+    "currentState": {
+      "type": "string",
+      "enum": [
+        "NORMAL",
+        "FLOW_BUILDUP",
+        "CONGESTED",
+        "RECOVERY",
+        "UNKNOWN"
+      ]
+    },
+    "forecastStatus": {
+      "type": "string",
+      "enum": [
+        "VALID",
+        "CURRENTLY_CONGESTED",
+        "WARMING_UP",
+        "STALE",
+        "DEGRADED",
+        "NO_PREDICTION"
+      ]
+    },
+    "forecastMode": {
+      "type": "string",
+      "enum": [
+        "MULTIMODAL",
+        "VISION_ONLY",
+        "AUDIO_STATUS_ONLY",
+        "NO_PREDICTION"
+      ]
+    },
+    "h30": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "h30_60": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pCongestion30s": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pCongestion60s": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "riskState": {
+      "type": "string",
+      "enum": [
+        "NORMAL",
+        "WATCH",
+        "ESCALATING",
+        "REVIEW_REQUIRED",
+        "CURRENTLY_CONGESTED",
+        "DEGRADED",
+        "STALE",
+        "NO_PREDICTION"
+      ]
+    },
+    "topContributors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "visual_flow",
+              "acoustic_change",
+              "cross_modal_interaction",
+              "temporal_trend",
+              "sensor_quality"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "increases_score",
+              "decreases_score",
+              "context_only"
+            ]
+          },
+          "featureName": {
+            "type": "string"
+          },
+          "displayValue": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "group",
+          "direction",
+          "featureName",
+          "displayValue"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 8
+    },
+    "dataQuality": {
+      "type": "object",
+      "properties": {
+        "audio": {
+          "type": "string",
+          "enum": [
+            "GOOD",
+            "DEGRADED",
+            "INVALID",
+            "MISSING"
+          ]
+        },
+        "vision": {
+          "type": "string",
+          "enum": [
+            "GOOD",
+            "DEGRADED",
+            "INVALID",
+            "MISSING"
+          ]
+        },
+        "sync": {
+          "type": "string",
+          "enum": [
+            "GOOD",
+            "DEGRADED",
+            "INVALID",
+            "NOT_APPLICABLE"
+          ]
+        }
+      },
+      "required": [
+        "audio",
+        "vision",
+        "sync"
+      ],
+      "additionalProperties": false
+    },
+    "modelVersion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "featureSchemaVersion": {
+      "type": "string"
+    },
+    "calibrationVersion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "predictionAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "observationId",
+    "predictionId",
+    "currentState",
+    "forecastStatus",
+    "forecastMode",
+    "h30",
+    "h30_60",
+    "pCongestion30s",
+    "pCongestion60s",
+    "riskState",
+    "topContributors",
+    "dataQuality",
+    "modelVersion",
+    "featureSchemaVersion",
+    "calibrationVersion",
+    "predictionAt",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "$comment": "Runtime semantic checks: when CURRENTLY_CONGESTED, all forecast probabilities are null; when VALID, 0<=pCongestion30s<=pCongestion60s<=1 and p60=h30+(1-h30)*h30_60. Fallback modes must identify actual mode; AUDIO_STATUS_ONLY and NO_PREDICTION must not carry congestion probabilities."
+}

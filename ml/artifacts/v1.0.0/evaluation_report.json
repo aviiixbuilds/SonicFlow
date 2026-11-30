@@ -1,0 +1,146 @@
+{
+  "reportVersion": "eval-1.0.0",
+  "modelVersion": "fusion-1.0.0",
+  "visionFallbackModelVersion": "vision-only-1.0.0",
+  "featureSchemaVersion": "fusion-features-v1",
+  "calibrationVersion": "calibration-1.0.0",
+  "datasetId": "SONICFLOW-INDIA-PILOT-v1",
+  "isSyntheticDataset": true,
+  "evaluationStatus": "EXPLORATORY_SYNTHETIC_PILOT",
+  "honestReportingDisclosure": "Measured on SONICFLOW-INDIA-PILOT-v1 (24 session-disjoint synthetic/controlled development episodes: 16 train, 4 validation, 4 held-out test). Per PRD \u00a710.6 and \u00a717.3, these metrics validate pipeline correctness, hazard probability coherence, and ablation tooling; they are exploratory and must not be claimed as real-world railway passenger validation.",
+  "splitSummary": {
+    "train": {
+      "sessionCount": 16,
+      "sessionIds": [
+        "session-001",
+        "session-002",
+        "session-003",
+        "session-004",
+        "session-005",
+        "session-006",
+        "session-007",
+        "session-008",
+        "session-009",
+        "session-010",
+        "session-011",
+        "session-012",
+        "session-013",
+        "session-014",
+        "session-015",
+        "session-016"
+      ],
+      "exampleCount": 496,
+      "h30EligibleCount": 352,
+      "h30PositiveCount": 48,
+      "h30_60EligibleCount": 208,
+      "h30_60PositiveCount": 44
+    },
+    "val": {
+      "sessionCount": 4,
+      "sessionIds": [
+        "session-017",
+        "session-018",
+        "session-019",
+        "session-020"
+      ],
+      "exampleCount": 124,
+      "h30EligibleCount": 88,
+      "h30PositiveCount": 12,
+      "h30_60EligibleCount": 52,
+      "h30_60PositiveCount": 11
+    },
+    "test": {
+      "sessionCount": 4,
+      "sessionIds": [
+        "session-021",
+        "session-022",
+        "session-023",
+        "session-024"
+      ],
+      "exampleCount": 124,
+      "h30EligibleCount": 88,
+      "h30PositiveCount": 12,
+      "h30_60EligibleCount": 52,
+      "h30_60PositiveCount": 11
+    }
+  },
+  "logisticRegressionBaseline": {
+    "modelType": "LogisticRegression",
+    "currentStateMacroF1": 0.9878,
+    "congestionOnsetPrAuc30s": 1.0,
+    "congestionOnsetF1": 0.9565,
+    "congestionOnsetRecall": 0.9167,
+    "brierScore30s": 0.004
+  },
+  "modalityAblation": {
+    "experimentA_VisionOnly": {
+      "currentStateMacroF1": 0.9878,
+      "congestionOnsetPrAuc30s": 0.9936,
+      "congestionOnsetF1": 0.96,
+      "congestionOnsetRecall": 1.0,
+      "congestionOnsetPrecision": 0.9231,
+      "brierScore30s": 0.0077,
+      "conditionalIntervalPrAuc30_60s": 0.5817,
+      "medianLeadTimeSeconds": 25.0,
+      "falseAlertEpisodesPer10MinNormal": 0.0,
+      "probabilityCoherencePassRate": 1.0
+    },
+    "experimentB_AudioOnly": {
+      "currentStateMacroF1": 1.0,
+      "congestionOnsetPrAuc30s": 1.0,
+      "congestionOnsetF1": 1.0,
+      "congestionOnsetRecall": 1.0,
+      "congestionOnsetPrecision": 1.0,
+      "brierScore30s": 0.0,
+      "conditionalIntervalPrAuc30_60s": 0.6544,
+      "medianLeadTimeSeconds": 25.0,
+      "falseAlertEpisodesPer10MinNormal": 0.0,
+      "probabilityCoherencePassRate": 1.0
+    },
+    "experimentC_MultimodalFused": {
+      "currentStateMacroF1": 1.0,
+      "congestionOnsetPrAuc30s": 1.0,
+      "congestionOnsetF1": 1.0,
+      "congestionOnsetRecall": 1.0,
+      "congestionOnsetPrecision": 1.0,
+      "brierScore30s": 0.0,
+      "conditionalIntervalPrAuc30_60s": 0.7667,
+      "medianLeadTimeSeconds": 25.0,
+      "falseAlertEpisodesPer10MinNormal": 0.0,
+      "probabilityCoherencePassRate": 1.0
+    },
+    "experimentD_MultimodalNoInteractions": {
+      "currentStateMacroF1": 1.0,
+      "congestionOnsetPrAuc30s": 1.0,
+      "congestionOnsetF1": 1.0,
+      "congestionOnsetRecall": 1.0,
+      "congestionOnsetPrecision": 1.0,
+      "brierScore30s": 0.0,
+      "conditionalIntervalPrAuc30_60s": 0.8134,
+      "medianLeadTimeSeconds": 25.0,
+      "falseAlertEpisodesPer10MinNormal": 0.0,
+      "probabilityCoherencePassRate": 1.0
+    },
+    "fusionGainPrAucOverVisionOnly": 0.0064,
+    "interactionFeatureGainPrAuc": 0.0
+  },
+  "proposedP0TargetsComparison": {
+    "currentStateMacroF1Target": 0.75,
+    "congestionOnsetRecallTarget": 0.8,
+    "congestionOnsetF1Target": 0.75,
+    "fusionGainPrAucTarget": 0.03,
+    "probabilityCoherenceTarget": 1.0,
+    "measuredOnPilot": {
+      "currentStateMacroF1": 1.0,
+      "congestionOnsetPrAuc30s": 1.0,
+      "congestionOnsetF1": 1.0,
+      "congestionOnsetRecall": 1.0,
+      "congestionOnsetPrecision": 1.0,
+      "brierScore30s": 0.0,
+      "conditionalIntervalPrAuc30_60s": 0.7667,
+      "medianLeadTimeSeconds": 25.0,
+      "falseAlertEpisodesPer10MinNormal": 0.0,
+      "probabilityCoherencePassRate": 1.0
+    }
+  }
+}
