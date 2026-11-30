@@ -48,3 +48,5 @@ recordings/
 # SAM build staging
 infrastructure/.lambda_src/
 infrastructure/.aws-sam/
+
+.sonicflow_local_state.json
