@@ -1,0 +1,28 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "sonicflow-demo"
+region = "ap-south-1"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.validate.parameters]
+lint = true
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+s3_prefix = "sonicflow-demo"
+region = "ap-south-1"
+parameter_overrides = [
+  "EnvironmentName=demo",
+  "StationId=demo-station-01",
+  "ZoneId=platform-east",
+  "DeviceId=edge-01",
+  "ModelBundleVersion=1.0.0",
+  "MonthlyBudgetLimitUsd=15",
+  "BudgetAlertEmail=team-sonicflow@example.com"
+]

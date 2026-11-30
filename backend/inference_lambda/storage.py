@@ -20,7 +20,9 @@ Implements the 5 logical tables and key access patterns from PRD §13.6:
 from __future__ import annotations
 
 import copy
+from decimal import Decimal
 import json
+import logging
 import os
 import threading
 import time
@@ -29,6 +31,36 @@ from pathlib import Path
 from typing import Any
 
 from backend.schemas.validator import REPO_ROOT, parse_iso_utc
+
+logger = logging.getLogger("sonicflow.storage")
+
+
+def _to_ddb_decimals(obj: Any) -> Any:
+    """Recursively convert Python floats to Decimal for boto3 DynamoDB serialization."""
+    if isinstance(obj, bool) or obj is None or isinstance(obj, str):
+        return obj
+    if isinstance(obj, float):
+        return Decimal(str(round(obj, 6)))
+    if isinstance(obj, int):
+        return obj
+    if isinstance(obj, list):
+        return [_to_ddb_decimals(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _to_ddb_decimals(v) for k, v in obj.items()}
+    return obj
+
+
+def _from_ddb_decimals(obj: Any) -> Any:
+    """Recursively convert boto3 DynamoDB Decimal objects back to int/float."""
+    if isinstance(obj, Decimal):
+        if obj == int(obj):
+            return int(obj)
+        return float(obj)
+    if isinstance(obj, list):
+        return [_from_ddb_decimals(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _from_ddb_decimals(v) for k, v in obj.items()}
+    return obj
 
 
 class DuplicateEventError(Exception):
@@ -126,9 +158,38 @@ class SonicFlowStorage:
         # Dead-letter queue capture for fault-injection and observability inspection (TC-015)
         self._dlq_messages: list[dict[str, Any]] = []
 
+        # Optional live AWS DynamoDB table bindings when SONICFLOW_EXECUTION_ENV == "AWS_CLOUD"
+        self._ddb_tables: dict[str, Any] = {}
+        if self.execution_environment == "AWS_CLOUD" and os.environ.get("ZONE_OBSERVATIONS_TABLE"):
+            try:
+                import boto3
+
+                ddb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION", "ap-south-1"))
+                self._ddb_tables = {
+                    "obs": ddb.Table(os.environ["ZONE_OBSERVATIONS_TABLE"]),
+                    "state": ddb.Table(os.environ["ZONE_STATE_TABLE"]),
+                    "alerts": ddb.Table(os.environ["ZONE_ALERTS_TABLE"]),
+                    "devices": ddb.Table(os.environ["EDGE_DEVICES_TABLE"]),
+                    "sessions": ddb.Table(os.environ["SESSIONS_TABLE"]),
+                }
+            except Exception as exc:
+                logger.warning("DynamoDB table initialization deferred: %s", exc)
+
         self._seed_configured_stations_and_devices()
         if self._persist_path and self._persist_path.exists():
             self._load_from_disk()
+
+    def _ddb_put(self, table_key: str, item: dict[str, Any], condition_expr: str | None = None) -> None:
+        tbl = self._ddb_tables.get(table_key)
+        if tbl is None:
+            return
+        try:
+            kwargs: dict[str, Any] = {"Item": _to_ddb_decimals(item)}
+            if condition_expr:
+                kwargs["ConditionExpression"] = condition_expr
+            tbl.put_item(**kwargs)
+        except Exception as exc:
+            logger.warning("DynamoDB put_item on %s notice: %s", table_key, exc)
 
     def _seed_configured_stations_and_devices(self) -> None:
         cfg_path = REPO_ROOT / "edge-agent" / "config" / "station_zones.json"
@@ -264,6 +325,7 @@ class SonicFlowStorage:
 
             self._observations_by_id[obs_id] = record
             self._zone_observations.setdefault(pk, {})[sk] = record
+            self._ddb_put("obs", record, condition_expr="attribute_not_exists(PK) AND attribute_not_exists(SK)")
             self._save_to_disk()
             return True
 
@@ -349,6 +411,7 @@ class SonicFlowStorage:
                 "updatedAt": prediction["predictionAt"],
             }
             self._zone_state[pk] = new_state
+            self._ddb_put("state", new_state)
             self._save_to_disk()
             return True, copy.deepcopy(new_state)
 
@@ -458,6 +521,7 @@ class SonicFlowStorage:
 
             self._zone_alerts.setdefault(pk, {})[sk] = alert_item
             self._alert_id_index[alert_id] = (pk, sk)
+            self._ddb_put("alerts", alert_item, condition_expr="attribute_not_exists(PK) AND attribute_not_exists(SK)")
             self._save_to_disk()
             return copy.deepcopy(alert_item)
 
@@ -635,6 +699,7 @@ class SonicFlowStorage:
                 "edgeSoftwareVersion": heartbeat["edgeSoftwareVersion"],
             }
             self._edge_devices[pk] = updated
+            self._ddb_put("devices", updated)
             self._save_to_disk()
             return True, copy.deepcopy(updated)
 
@@ -695,6 +760,9 @@ _DEFAULT_STORAGE: SonicFlowStorage | None = None
 def get_default_storage() -> SonicFlowStorage:
     global _DEFAULT_STORAGE
     if _DEFAULT_STORAGE is None:
-        db_file = REPO_ROOT / ".sonicflow_local_state.json"
+        if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or os.environ.get("SONICFLOW_EXECUTION_ENV") == "AWS_CLOUD":
+            db_file = Path("/tmp/.sonicflow_local_state.json")
+        else:
+            db_file = REPO_ROOT / ".sonicflow_local_state.json"
         _DEFAULT_STORAGE = SonicFlowStorage(persist_path=db_file)
     return _DEFAULT_STORAGE

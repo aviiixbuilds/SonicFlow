@@ -1,0 +1,11 @@
+# Lambda runtime dependencies (python3.12, x86_64).
+# xgboost-cpu is used instead of xgboost because the Linux x86_64 `xgboost` wheel pulls in
+# nvidia-nccl-cu12 (~200 MB), which would exceed Lambda's 250 MB unzipped package limit.
+# boto3 is provided by the Lambda runtime and is intentionally not bundled.
+numpy>=1.26,<3
+scipy>=1.11
+scikit-learn==1.9.1
+xgboost-cpu>=3.0
+joblib>=1.3
+jsonschema>=4.21
+PyJWT>=2.8

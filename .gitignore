@@ -44,3 +44,7 @@ recordings/
 *.db
 .aws-sam/
 .DS_Store
+
+# SAM build staging
+infrastructure/.lambda_src/
+infrastructure/.aws-sam/

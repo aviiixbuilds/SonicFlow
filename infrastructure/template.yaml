@@ -32,6 +32,17 @@ Parameters:
     Type: String
     Default: "1.0.0"
     Description: Pinned immutable model bundle version in S3 Model Registry.
+  InferenceMaxConcurrency:
+    Type: Number
+    Default: 5
+    MinValue: 2
+    MaxValue: 20
+    Description: Maximum SQS event-source concurrency for Inference Lambda to prevent replay cost overruns (PRD §12.6).
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues: [7, 14, 30]
+    Description: CloudWatch log retention in days for cost & privacy hygiene (PRD §19.4, FR-025).
   MonthlyBudgetLimitUsd:
     Type: Number
     Default: 15
@@ -275,6 +286,28 @@ Resources:
             Resource:
               - !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/sonicflow/v1/${StationId}/${ZoneId}/${DeviceId}/telemetry"
               - !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/sonicflow/v1/${StationId}/${ZoneId}/${DeviceId}/status"
+          - Sid: DenyWildcardAndCrossDeviceTopics
+            Effect: Deny
+            Action:
+              - iot:Publish
+              - iot:Subscribe
+            Resource:
+              - !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/sonicflow/v1/*/+*"
+              - !Sub "arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/sonicflow/v1/*/#*"
+
+  SonicFlowCertificatePolicyAttachment:
+    Type: AWS::IoT::PolicyPrincipalAttachment
+    Condition: HasIoTCertificateArn
+    Properties:
+      PolicyName: !Ref SonicFlowDeviceScopedPolicy
+      Principal: !Ref IoTCertificateArn
+
+  SonicFlowCertificateThingAttachment:
+    Type: AWS::IoT::ThingPrincipalAttachment
+    Condition: HasIoTCertificateArn
+    Properties:
+      ThingName: !Ref SonicFlowEdgeThing
+      Principal: !Ref IoTCertificateArn
 
   SonicFlowIoTRuleToSqsRole:
     Type: AWS::IAM::Role
@@ -326,15 +359,22 @@ Resources:
               UseBase64: false
 
   # ============================================================================
-  # 5. AWS LAMBDA — INFERENCE & EVENT DISPATCHER (PRD §12.6)
+  # 5. AWS LAMBDA — INFERENCE & EVENT DISPATCHER + BOUNDED LOG GROUP (PRD §12.6, §19.4)
   # ============================================================================
+  SonicFlowInferenceLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/sonicflow-${EnvironmentName}-inference"
+      RetentionInDays: !Ref LogRetentionDays
+
   SonicFlowInferenceFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub "sonicflow-${EnvironmentName}-inference"
-      CodeUri: ../
+      CodeUri: .lambda_src/
       Handler: backend.inference_lambda.handler.lambda_handler
-      ReservedConcurrentExecutions: 5
+      LoggingConfig:
+        LogGroup: !Ref SonicFlowInferenceLogGroup
       Environment:
         Variables:
           MODEL_S3_BUCKET: !Ref SonicFlowModelRegistryBucket
@@ -371,6 +411,8 @@ Resources:
           Properties:
             Queue: !GetAtt SonicFlowIngestionQueue.Arn
             BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: !Ref InferenceMaxConcurrency
             FunctionResponseTypes:
               - ReportBatchItemFailures
 
@@ -447,16 +489,26 @@ Resources:
               audience:
                 - !Ref SonicFlowOperatorUserPoolClient
 
+  SonicFlowApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/sonicflow-${EnvironmentName}-api"
+      RetentionInDays: !Ref LogRetentionDays
+
   SonicFlowApiFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub "sonicflow-${EnvironmentName}-api"
-      CodeUri: ../
+      CodeUri: .lambda_src/
       Handler: backend.api_lambda.handler.api_lambda_handler
+      LoggingConfig:
+        LogGroup: !Ref SonicFlowApiLogGroup
       Environment:
         Variables:
           SONICFLOW_CORS_ORIGIN: !Sub "https://${SonicFlowDashboardDistribution.DomainName}"
           COGNITO_USER_POOL_ID: !Ref SonicFlowOperatorUserPool
+          MODEL_S3_BUCKET: !Ref SonicFlowModelRegistryBucket
+          MODEL_S3_PREFIX: !Sub "artifacts/v${ModelBundleVersion}"
           ZONE_OBSERVATIONS_TABLE: !Ref ZoneObservationsTable
           ZONE_STATE_TABLE: !Ref ZoneStateTable
           ZONE_ALERTS_TABLE: !Ref ZoneAlertsTable
@@ -464,10 +516,16 @@ Resources:
           SESSIONS_TABLE: !Ref SessionsTable
       Policies:
         - Statement:
-            - Sid: ReadTablesAndUpdateAlertsOnly
+            - Sid: ReadModelBundleFromPrivateS3PrefixForReplaySeed
+              Effect: Allow
+              Action:
+                - s3:GetObject
+              Resource: !Sub "${SonicFlowModelRegistryBucket.Arn}/artifacts/*"
+            - Sid: ReadTablesAndUpdateAlertsAndReplayState
               Effect: Allow
               Action:
                 - dynamodb:GetItem
+                - dynamodb:PutItem
                 - dynamodb:Query
                 - dynamodb:UpdateItem
               Resource:
@@ -478,6 +536,14 @@ Resources:
                 - !GetAtt EdgeDevicesTable.Arn
                 - !GetAtt SessionsTable.Arn
       Events:
+        PostAuthLogin:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/auth/login
+            Method: POST
+            Auth:
+              Authorizer: NONE
         GetStations:
           Type: HttpApi
           Properties:
@@ -538,6 +604,18 @@ Resources:
             ApiId: !Ref SonicFlowHttpApi
             Path: /v1/system/health
             Method: GET
+        GetEvaluationReport:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/evaluation/report
+            Method: GET
+        PostReplayStep:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SonicFlowHttpApi
+            Path: /v1/replay/step
+            Method: POST
 
   # ============================================================================
   # 7. AMAZON CLOUDWATCH ALARMS & AWS BUDGETS COST GUARDRAILS (PRD §12.1, §19.4)
@@ -572,6 +650,22 @@ Resources:
       Period: 60
       EvaluationPeriods: 1
       Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+  IngestionQueueOldestMessageAgeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "sonicflow-${EnvironmentName}-queue-age-high"
+      AlarmDescription: Alerts when SQS ingestion queue backlog age exceeds 30 seconds (PRD §12.1)
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt SonicFlowIngestionQueue.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 30
       ComparisonOperator: GreaterThanOrEqualToThreshold
 
   SonicFlowMonthlyCostBudget:
@@ -632,3 +726,9 @@ Outputs:
   ModelRegistryBucketName:
     Description: Private S3 Model Registry Bucket
     Value: !Ref SonicFlowModelRegistryBucket
+  FrontendBucketName:
+    Description: Private S3 Frontend Bucket (served via CloudFront OAC)
+    Value: !Ref SonicFlowFrontendBucket
+  IoTThingName:
+    Description: Provisioned AWS IoT Thing Name
+    Value: !Ref SonicFlowEdgeThing

@@ -16,12 +16,52 @@ Implements PRD §3.2, §9, §11.4, §12.6, §14.2:
 from __future__ import annotations
 
 import json
+import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import xgboost as xgb
+
+logger = logging.getLogger("sonicflow.predictor")
+
+
+def _resolve_model_bundle_dir(explicit_dir: Path | None = None) -> Path:
+    """
+    Resolve the model bundle directory:
+    - If explicit_dir is provided, use it directly.
+    - If running in AWS_CLOUD with MODEL_S3_BUCKET and MODEL_S3_PREFIX set, download
+      manifest.sha256 and each listed artifact from private S3 to /tmp/sonicflow_model_bundle
+      (unless already cached in the warm execution environment), then verify SHA-256 integrity.
+    - Otherwise use the packaged repository bundle ml/artifacts/v1.0.0.
+    """
+    if explicit_dir is not None:
+        return explicit_dir
+
+    s3_bucket = os.environ.get("MODEL_S3_BUCKET", "").strip()
+    s3_prefix = os.environ.get("MODEL_S3_PREFIX", "artifacts/v1.0.0").strip().strip("/")
+    if os.environ.get("SONICFLOW_EXECUTION_ENV") == "AWS_CLOUD" and s3_bucket:
+        cache_dir = Path("/tmp/sonicflow_model_bundle") / s3_prefix.replace("/", "_")
+        manifest_file = cache_dir / "manifest.sha256"
+        if not manifest_file.exists():
+            try:
+                import boto3
+
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION", "ap-south-1"))
+                s3.download_file(s3_bucket, f"{s3_prefix}/manifest.sha256", str(manifest_file))
+                for line in manifest_file.read_text(encoding="utf-8").splitlines():
+                    parts = line.strip().split()
+                    if len(parts) == 2:
+                        fname = parts[1]
+                        s3.download_file(s3_bucket, f"{s3_prefix}/{fname}", str(cache_dir / fname))
+                return cache_dir
+            except Exception as exc:
+                logger.warning("Falling back to packaged model bundle after S3 fetch notice: %s", exc)
+
+    return REPO_ROOT / "ml" / "artifacts" / "v1.0.0"
 
 from backend.schemas.validator import (
     MULTIMODAL_MAX_SYNC_ERROR_MS,
@@ -184,7 +224,7 @@ class CloudModelPredictor:
     """
 
     def __init__(self, bundle_dir: Path | None = None) -> None:
-        self.bundle_dir = bundle_dir or (REPO_ROOT / "ml" / "artifacts" / "v1.0.0")
+        self.bundle_dir = _resolve_model_bundle_dir(bundle_dir)
         self.bundle_meta = verify_model_bundle_integrity(self.bundle_dir)
         self.calibration = json.loads((self.bundle_dir / "calibration.json").read_text(encoding="utf-8"))
 
